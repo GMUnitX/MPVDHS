@@ -5,21 +5,6 @@
 步骤末尾用 FastDTW 头尾相似度判定"创造性分歧 / 错误性分歧 / 无分歧"，
 只有唯一胜者的 KV 缓存会进入下一步骤，从而抑制幻觉的传播与放大。
 
-## 目录结构
-
-```
-MPVDHS/
-├── config.py            # 全部可调参数（分块注释，见下文"参数说明"）
-├── main.py              # 命令行多轮对话入口
-├── smoke_test.py        # 冒烟测试（小参数快速验证全链路）
-├── diagnose_attention.py # 注意力相似度分布诊断（校准 ATTN_SIM_THRESHOLD 用）
-├── requirements.txt
-├── mpvdhs/
-│   ├── engine.py        # 核心引擎：加载模型、多路径解码、步骤裁决
-│   └── divergence.py    # FastDTW 对齐 + 头/尾余弦相似度（规则8）
-├── models/              # 本地模型（如Qwen2.5-0.5B-Instruct）
-```
-
 ## 安装与运行
 
 ```bash
@@ -30,7 +15,7 @@ python diagnose_attention.py  # 实测当前模型的注意力相似度分布，
 python main.py                # 进入交互式多轮对话
 ```
 
-## 工作流程（对应需求规则 1~9）
+## 工作流程
 
 1. **加载模型**：按 `config.py` 的 `MODEL_PATH` 加载；注意力实现强制 `eager`
    （SDPA/FlashAttention 拿不到逐 token 注意力权重）。
@@ -59,13 +44,6 @@ python main.py                # 进入交互式多轮对话
 
 整段回复在"胜者以 EOS 结束且未拼接 `<self-check>`"时结束；
 最终文本 = 每个步骤胜者新增 token 依次拼接。
-
-### 已确认的设计决定（与原始规则的差异点）
-
-- 规则6 说提前终止"不留 KV 缓存"，规则9 又要保留其中最优者的缓存 →
-  **提前终止路径的缓存与几何平均置信度在步骤内暂留**（不参与排序与 DTW），
-  步骤裁决后随其他路径缓存一并清除。
-- 仅剩 1 条路径幸存（无法做两两 DTW）→ **按规则9处理**：保留它并追加 `<self-check>`。
 
 ## 参数说明（config.py 分块）
 
@@ -98,8 +76,6 @@ print(result.steps)                  # 每个步骤的诊断信息
 
 - **内存**：每步骤同时持有 n 条路径的 KV 缓存（批量前向），步骤结束后只保留胜者。
   已结束路径用占位 token 凑批继续前向，其缓存增长部分在步骤末尾裁剪。
-- **CPU 速度**：0.5B 模型 + n=4 时单步解码较慢属于正常；可调小 `NUM_PATHS`、
-  `MAX_STEP_TOKENS`、`MAX_TOTAL_NEW_TOKENS` 加速。
 - **transformers 兼容**：KV 缓存操作同时兼容旧版（`key_cache/value_cache`）与
   新版 4.56+（`layers[i].keys/values`）结构。
 - **`<self-check>`**：模型原本不认识该标记。默认按普通文本分词拼接，仅作为上下文信号；
