@@ -53,3 +53,5 @@ print(result.steps)                  # 每个步骤的诊断信息
 - **transformers 兼容**：KV 缓存操作同时兼容旧版（`key_cache/value_cache`）与新版 4.56+（`layers[i].keys/values`）结构。
 - **标识符拼接**：模型原本不认识`<self-check>`标记。默认按普通文本分词拼接，仅作为上下文信号；若想让模型真正学会响应它，需自行微调，并把 `SELF_CHECK_AS_SPECIAL` 改为 `True`。
 - **其他用法**：可仅作为幻觉监测，且信号可用于模型训练，详见样例 https://www.modelscope.cn/models/GMUnitX/DeepSeek-R1-Distill-Qwen-1.5B-MPVDHS 。
+
+如本项目对你的工作有帮助，欢迎引用。个人介绍请查阅 https://gmunitx.com 。
